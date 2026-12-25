@@ -280,7 +280,6 @@
 .label AI			=$80
 .label busy			=AA			//DO=0,CO=0,AA=1	$1800=#$10	dd00=110010xx (#$cb)
 .label ready		=AA|CO|DO	//DO=1,CO=1,AA=1	$1800=#$1a	dd00=000010xx (#$0b) (was CO)
-.label error		=AA|CO		//DO=0,CO=1,AA=1	$1800=#$18	dd00=100010xx (#$8b)
 .label hostbusy		=AI|CI|DI	//$1800=$85
 
 //ZP Usage:
@@ -595,12 +594,12 @@ SkipSub:	dey					//2c	Any more blocks to be put in chain?
 			rts					//34	A=#$7f, C=1, Z=0, X=next sector - 1, Y=#$00 here
 
 //--------------------------------------
-//		Flip Detection			//A/X/Y=#$00 here
+//		Flip Detection			//A/Y=#$00, X=#$ff here
 //--------------------------------------
 //0435
 ProdIDLoop:	lda ProductID-1,y	//35-37	$036b-$036d - ProdID[0-2]
 FlipDtct:	cmp (ZPBAMPID),y	//38 39	$0106-$0109 - BAM: DiskID + ProdID[0-2]
-			bne	IDMismatch		//3a 3b		
+			bne ReFetch			//3a 3b
 			iny					//3c
 			cpy #$04			//3d 3e
 			bne ProdIDLoop		//3f 40
@@ -609,8 +608,8 @@ CopyBAM:	lda (ZP0101),y		//43 44	$0101-$0105 - BAM: IL0, IL1, IL2, NextID, IL3
 			sta (ZPILTab),y		//45 46	$60-$64
 			dey					//47
 			bpl CopyBAM			//48 49
-LoadStart:	txa					//4a
-			jmp FlipRet			//4b-4d
+			iny					//4a
+			jmp FlipRet			//4b-4d	//Y=#$00, X=#$ff
 
 //--------------------------------------
 
@@ -685,16 +684,12 @@ ToFetchData:
 			jmp FetchData		//9c-9e	156	Sector is on wanted list -> fetch data
 
 //--------------------------------------
-
-IDMismatch:	jmp HandleError		//9f-a1
-
-//--------------------------------------
 //		Disk ID Check			//Y=#$00 here
 //--------------------------------------
 
 Track18:	lda NextID
-			cpx #$00			//BAM (Sector 0) or Drive Code Block 3 (Sector 16) or Dir Block (Sectors 17-18)?
-			beq FlipDtct
+			dex					//BAM (Sector 0) or Dir Block (Sectors 17-18)?
+			bmi FlipDtct
 
 //--------------------------------------
 
@@ -854,11 +849,12 @@ ChkScnd:	lda WantedCtr
 			bne StoreLoop
 
 //--------------------------------------
-//		Wait for C64
+//		Wait for C64			//Y=#$00 here??
 //--------------------------------------
 
 CheckATN:	lax ZP0c			//Make sure LED will be on when we restart
 			ora (ZP1c00-$0c,x)	//Fetch Motor and LED status
+			
 			tax					//This needs to be done here, so that we do not clobber the Z flag at Restart
 
 			.const DelayInSec = 2	//Motor spindown delay in seconds
@@ -901,10 +897,11 @@ GetByte:	lda #$80			//$dd00=#$9b, $1800=#$94
 
 TrRnd:		jsr RcvByte			//OK to use stack here
 
+FlipRet:
 TrRndRet:	tya
 			iny
 			beq Reset			//A=#$ff, C64 requests drive reset
-FlipRet:
+LoadStart:
 TestRet:	ldy #$00			//Needed later (for FetchBAM if this is a flip request, and FetchDir too)
 			sty	ScndBuff		//Clear Second Buffer flag, in case we prefetched the last block of the next bundle
 
@@ -929,14 +926,6 @@ DirLoop:	lda $0700,x
 			sax Plugin			//A&X=#$40 if file is Saver or Custom Drive Code plugin, #$80 for transfer test, #$00 otherwise
 			and #$3f
 			sta LastT			//Delete upper 2 bits
-			bne NoError
-
-//--------------------------------------
-
-HandleError:
-			lda #error
-			jsr ChkC64Busy
-			beq CheckATN		//BRA
 
 //--------------------------------------
 
@@ -1172,9 +1161,11 @@ ChkPt:		bpl Loop			//17-19
 			}
 
 //--------------------------------------
-TrSeqRet:	lda #(busy | $01)	//lda (ZP1800),y <- saves 1 byte
-			bit $1800			//bmi *-2
-			bmi *-3				//lda #(busy | $01)
+
+TrSeqRet:	lda (ZP1800),y
+			bmi *-2
+			
+			lda #(busy | $01)
 			sax Loop+2
 
 			jsr ChkC64Busy
@@ -1311,7 +1302,8 @@ ZPCopyLoop:	lda ZPCode,x		//Copy Tables C, E, F and GCR Loop from $0700 to ZP
 			sta $00,x
 			inx
 			bne ZPCopyLoop
-
+			
+			txa
 			jmp LoadStart		//Load first bundle on disk (dir sector will be also fetched)
 
 InitCodeEnd:

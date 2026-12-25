@@ -10,7 +10,7 @@
 //  VERSION INFO
 //----------------------------------
 
-constexpr int FullDate = 20261116;
+constexpr int FullDate = 20261225;
 
 constexpr int VersionMajor = 3;
 constexpr int VersionMinor = 4;
@@ -762,16 +762,16 @@ void InjectDirBlocks()
         DirBlocks[3] = 0xfe;
         
         //Fill the whole directory with Bundle #0's values
-        //for (int i = 4; i < 512; i++)
-        //{
-        //    DirBlocks[i] = DirBlocks[i - 4];
-        //}
+        for (int i = 4; i < 512; i++)
+        {
+            DirBlocks[i] = DirBlocks[i - 4];
+        }
 
 		//Fill the whole directory with 0s
-		for (int i = 4; i < 512; i++)
-		{
-			DirBlocks[i] = EORtransform(0);	//Unused dir entries are zeroed out
-		}
+		//for (int i = 4; i < 512; i++)
+		//{
+		//	DirBlocks[i] = EORtransform(0);	//Unused dir entries are zeroed out
+		//}
 
         //Overwrite directory entries if an alternative DirEntry index was assigned
         for (int i = 1; i < MaxAltDirEntries; i++)
@@ -789,33 +789,33 @@ void InjectDirBlocks()
     }
     else
     {
-        //if (BundleNo >= 0)
-        //{
-        //    for (int i = BundleNo + 1; i < 128; i++)
-        //    {
-        //        if (DirBlocks[(i * 4) + 3] == 0)
-        //        {
-        //            DirBlocks[(i * 4) + 3] = DirBlocks[(BundleNo * 4) + 3];
-        //            DirPtr[i] = DirPtr[BundleNo];
-        //        }
-        //    }
-        //}
+        if (BundleNo >= 0)
+        {
+            for (int i = BundleNo + 1; i < 128; i++)
+            {
+                if (DirBlocks[(i * 4) + 3] == 0)
+                {
+                    DirBlocks[(i * 4) + 3] = DirBlocks[(BundleNo * 4) + 3];
+                    DirPtr[i] = DirPtr[BundleNo];
+                }
+            }
+        }
 
         for (int i = 0; i < 128; i++)
         {
-			if (DirBlocks[(i * 4) + 3] != 0)
-			{
+			//if (DirBlocks[(i * 4) + 3] != 0)
+			//{
 				DirBlocks[i * 4] = EORtransform(TabT[DirPtr[i]] + AltDirPlugin[i]);
 				DirBlocks[(i * 4) + 1] = EORtransform(TabStartS[TabT[DirPtr[i]]]);
 				DirBlocks[(i * 4) + 2] = EORtransform(TabSCnt[DirPtr[i]]);
-			}
-			else
-			{
-				DirBlocks[(i * 4) + 0] = EORtransform(0); //Unused dir entries are zeroed out
-				DirBlocks[(i * 4) + 1] = EORtransform(0);
-				DirBlocks[(i * 4) + 2] = EORtransform(0);
-				DirBlocks[(i * 4) + 3] = EORtransform(0);
-			}
+			//}
+			//else
+			//{
+			//	DirBlocks[(i * 4) + 0] = EORtransform(0); //Unused dir entries are zeroed out
+			//	DirBlocks[(i * 4) + 1] = EORtransform(0);
+			//	DirBlocks[(i * 4) + 2] = EORtransform(0);
+			//	DirBlocks[(i * 4) + 3] = EORtransform(0);
+			//}
         }
     }
 

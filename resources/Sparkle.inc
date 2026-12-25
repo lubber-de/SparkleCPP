@@ -10,9 +10,9 @@
 .const Sparkle_LoadA		=$19a	//Index-based loader call (A=#$00-#$7f), or
 					//Requests a new disk & loads first bundle (A=#$80-#$fe [#$80 + disk index])
 .const Sparkle_LoadFetched	=$19d	//Loads prefetched bundle, use only after Sparkle_SendCmd (A=bundle index)
-.const Sparkle_LoadNext		=$21c	//Sequential loader call, parameterless, loads next bundle in sequence
+.const Sparkle_LoadNext		=$219	//Sequential loader call, parameterless, loads next bundle in sequence
 .const Sparkle_IRQ		=$160	//Fallback IRQ vector
 .const Sparkle_IRQ_JSR		=$16f	//Fallback IRQ subroutine/music player JSR instruction
 .const Sparkle_IRQ_RTI		=$17a	//Fallback IRQ RTI instruction
-.const Sparkle_NTSC_Check	=$1b6	//Value = $dd if PAL, $dc if NTSC
+.const Sparkle_NTSC_Check	=$1b4	//Value = $dd if PAL, $dc if NTSC
 .const Sparkle_Save		=$302	//Hi-score file saver (A=#$01-#$0f, high byte of file size, A=#$00 to abort), only if hi-score file is included on disk

@@ -8,10 +8,13 @@
 .label ZPDst		=$02		//$02/$03
 .label Bits			=$04
 
-.const busy			=$f8		//DO NOT CHANGE IT TO #$38!!!
-.const ready		=$08		//AO=1, CO=0, DO=0 on C64 -> $1800=#90
-.label sendbyte		=$18		//AO-1, CO=1, DO=0 on C64 -> $1800=$94
-.const drivebusy	=$12		//AA=1, CO=0, DO=1 on Drive
+.const busy			=$f8		//AO=1, CO=1, DO=1 on C64 -> $1800=%10010101 ($95) DO NOT CHANGE IT TO #$38!!!
+.const ready		=$08		//AO=1, CO=0, DO=0 on C64 -> $1800=%10010000 ($90)
+.label sendbyte		=$18		//AO-1, CO=1, DO=0 on C64 -> $1800=%10010100 ($94)
+.label checkerror	=$28		//AO=1; CO=0, DO=1 on C64 -> $1800=%10010001 ($91)
+
+//.const drivebusy	=AA			//DO=0,CO=0,AA=1 $1800=#$10	dd00=110010xx (#$cb)
+//.const driveready	=AA|CO|DO	//DO=1,CO=1,AA=1 $1800=#$1a	dd00=000010xx (#$0b)
 
 .const Buffer		=$0300
 
@@ -319,10 +322,9 @@ Sparkle_LoadFetched:
 			ldy #ready				//Y=#$08
 			sty $dd00				//Clear CO and DO to signal Ready-To-Receive
 			bit $dd00				//Wait for Drive
-			bvs *-3					//$dd00=#$cx - drive is busy, $0x - drive is ready, $8x - load error
-			bmi LoadError			//Set Carry, lock bus, return with $01 = #$35
+			bvs *-3					//$dd00=#$cx - drive is busy, $0x - drive is ready
 			sax $dd00				//Release ATN ($dd00 = #$f8 & #$01 = #$00)
-			jsr Delay				//Waste a few cycles... (drive takes 14 cycles)		00-11
+			jsr Delay				//Waste 16 cycles, drive takes 14		00-11
 
 //-------------------------------------
 //
@@ -331,7 +333,7 @@ Sparkle_LoadFetched:
 //-------------------------------------
 
 RcvLoop:
-Read1:		lda $dd00				//4		W1-W2 = 18 cycles							12-15
+Read1:		lda $dd00				//4		W1-W2 = 18 cycles				12-15
 			sty $dd00				//4 8	Y=#$08 -> ATN=1
 			lsr						//2 10
 			lsr						//2 12
@@ -358,7 +360,7 @@ Read4:		and $dd00				//4		W4-W1 = 16 cycles				|
 			sta $dd00				//4 8	A=#$X0 -> ATN=0					|
 LastBits:	ora #$00				//2 10									|
 			sta Buffer,x			//5 15									|
-JmpRcv:		bvc RcvLoop				//3 (18)								|
+JmpRcv:		bvs RcvLoop				//3 (18)								|
 									//										|
 //----------------------------												|
 									//										|
@@ -391,8 +393,6 @@ LongMatch:	lsr
 EndOfBundle:
 			dex						//Or finish bundle (A=#$00)
 			stx Buffer+$ff			//Clear Carry, lock bus, return with $01 = #$35
-
-LoadError:	asl						//A=#$00 -> C=0 -> OK, A=#$f8 -> C=1 -> Error
 
 Set01:		lda #$35
 			sta $01

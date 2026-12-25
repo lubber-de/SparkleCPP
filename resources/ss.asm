@@ -424,11 +424,6 @@ NewByte:	ldy #$94					//Make sure C64 is ready to send (%10010100)
 			lda #$80					//$dd00=#$9b, $1800=#$94
 			jmp RcvByte					//OK to use stack here
 
-			//ldy #$95					//Wait for C64 to signal transfer complete (%10010101)
-			//cpy $1800
-			//bne *-3
-			//rts
-
 //--------------------------------------
 //		Convert 260 bytes to GCR codes
 //--------------------------------------
@@ -460,11 +455,11 @@ GCREncode:	pha
 			pla							//Then low nibble next
 			and #$0f
 GetGCR:		tay
-			//lda GCRTab,y				//Would save 6 cycles per nibble, needs additional 13 bytes
-			lda $f77f,y					//GCR codes in the drive's ROM
-			asl
-			asl
-			asl							//move 5 GCR bits to the left side of byte
+			lda GCRTab,y				//Would save 6 cycles per nibble, needs additional 13 bytes
+			//lda $f77f,y					//GCR codes in the drive's ROM
+			//asl
+			//asl
+			//asl							//move 5 GCR bits to the left side of byte
 			ldy #$05					//bitcounter for GCR codes
 NextBit:	asl
 BufLoc:		rol $02bb					//ADDRESS LOW BYTE NEEDS TO BE RESET AT THE BEGINNING!!!
@@ -478,14 +473,17 @@ SkipNext:	dey
 			bne NextBit
 			rts							//A=00 and Y=00 here
 
+GCRTab:
+.byte $0a*8,$0b*8,$12*8,$13*8,$0e*8,$0f*8,$16*8,$17*8,$09*8,$19*8,$1a*8,$1b*8,$0d*8,$1d*8,$1e*8,$15*8
+
 //--------------------------------------
 //	THIS CAN BE OVERWRITTEN IN STACK
+//	SP never drops below $fa during saving
+//	max. three embedded JSRs: $00/$ff, $fe/$fd, $fc/$fb)
 //--------------------------------------
 
 Start:		sta ReFetch+1				//Update ReFetch vector, done once
 			bne RcvCheck				//BRA - Let's check if we will receive anything...
 
-//GCRTab:
-//.byte $0a*8,$0b*8,$12*8,$13*8,$0e*8,$0f*8,$16*8,$17*8,$09*8,$19*8,$1a*8,$1b*8,$0d*8,$1d*8,$1e*8,$15*8
 }
 }
